@@ -56,7 +56,7 @@ export default function App() {
       onLogout={() => void signOut()}
     >
       {page === "beranda" && <Beranda onNavigate={setPage} />}
-      {page === "transaksi" && <Transaksi />}
+      {page === "transaksi" && <Transaksi onNavigate={setPage} />}
       {page === "dompet" && <Dompet />}
     </Layout>
   );

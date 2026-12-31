@@ -171,7 +171,7 @@ export function Beranda({ onNavigate }: BerandaProps) {
             >
               ‹
             </button>
-            <h3 className="min-w-44 text-center text-base font-bold">
+            <h3 className="min-w-32 text-center text-base font-bold sm:min-w-44">
               {NAMA_BULAN[bulan - 1]} {tahun}
             </h3>
             <button
@@ -258,7 +258,7 @@ export function Beranda({ onNavigate }: BerandaProps) {
                     ? { backgroundColor: `rgba(239, 68, 68, ${intensitas.toFixed(3)})` }
                     : undefined
                 }
-                className={`flex min-h-20 flex-col items-start rounded-lg border p-1.5 text-left transition sm:p-2 ${
+                className={`flex min-h-16 flex-col items-start rounded-lg border p-1 text-left transition sm:min-h-20 sm:p-2 ${
                   masaDepan
                     ? "border-slate-100 bg-slate-50 text-slate-400"
                     : "border-slate-200 hover:border-slate-400"
@@ -269,14 +269,14 @@ export function Beranda({ onNavigate }: BerandaProps) {
                 <span className="text-xs font-semibold">
                   {Number(tanggal.slice(8, 10))}
                 </span>
-                <span className="mt-auto w-full space-y-0.5 text-[10px] leading-tight">
+                <span className="mt-auto w-full space-y-0.5 text-[9px] leading-tight sm:text-[10px]">
                   {total.keluar > 0 && (
-                    <span className="block font-semibold text-red-700">
+                    <span className="block truncate font-semibold text-red-700">
                       {formatRingkas(-total.keluar)}
                     </span>
                   )}
                   {total.masuk > 0 && (
-                    <span className="block font-semibold text-emerald-700">
+                    <span className="block truncate font-semibold text-emerald-700">
                       {formatRingkas(total.masuk)}
                     </span>
                   )}
@@ -321,10 +321,35 @@ export function Beranda({ onNavigate }: BerandaProps) {
           <p className="text-sm text-slate-500">Memuat...</p>
         ) : terbaru.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <p className="font-medium text-slate-700">Belum ada transaksi</p>
-            <p className="mt-1 text-sm text-slate-500">
-              Catat transaksi pertama di halaman Transaksi.
-            </p>
+            {wallets.length === 0 ? (
+              <>
+                <p className="font-medium text-slate-700">Belum ada dompet</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Tambahkan dompet dulu sebelum mencatat transaksi.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("dompet")}
+                  className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Tambah Dompet
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="font-medium text-slate-700">Belum ada transaksi</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Catat uang masuk atau keluar pertama kamu.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("transaksi")}
+                  className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Tambah Transaksi
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <ul className="space-y-2">

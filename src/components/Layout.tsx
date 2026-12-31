@@ -93,13 +93,16 @@ export function Layout({ page, onNavigate, email, onLogout, children }: LayoutPr
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 md:p-8 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-28 md:p-8 md:pb-8">
           {children}
         </main>
       </div>
 
       {/* Menu bawah layar kecil */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-slate-200 bg-white md:hidden">
+      <nav
+        style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
+        className="fixed inset-x-0 bottom-0 z-10 flex border-t border-slate-200 bg-white pt-2 md:hidden"
+      >
         {NAV.map((item) => (
           <button
             key={item.id}

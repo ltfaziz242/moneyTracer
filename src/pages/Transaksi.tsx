@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import type { Page } from "../components/Layout";
 import { urutTerbaru } from "../lib/calc";
 import { formatRupiah, formatTanggal, tanggalLokalHariIni } from "../lib/format";
 import {
@@ -69,7 +70,11 @@ function pesanError(error: unknown): string {
   return "Gagal menyimpan data. Coba lagi.";
 }
 
-export function Transaksi() {
+interface TransaksiProps {
+  onNavigate: (page: Page) => void;
+}
+
+export function Transaksi({ onNavigate }: TransaksiProps) {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -239,9 +244,16 @@ export function Transaksi() {
       </div>
 
       {wallets.length === 0 && !loading && (
-        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Belum ada dompet. Tambahkan dompet di halaman Dompet sebelum mencatat transaksi.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span>Belum ada dompet. Tambahkan dulu sebelum mencatat transaksi.</span>
+          <button
+            type="button"
+            onClick={() => onNavigate("dompet")}
+            className="font-semibold underline"
+          >
+            Ke Dompet
+          </button>
+        </div>
       )}
 
       {error && (
@@ -396,8 +408,28 @@ export function Transaksi() {
       )}
 
       {/* Filter */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-semibold text-slate-700">Filter</p>
+          {(filter.bulan || filter.tipe || filter.walletId || filter.kategori) && (
+            <button
+              type="button"
+              onClick={() =>
+                setFilter({
+                  bulan: "",
+                  tahun: String(new Date().getFullYear()),
+                  tipe: "",
+                  walletId: "",
+                  kategori: "",
+                })
+              }
+              className="text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              Reset Filter
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <div>
             <label htmlFor="filter-bulan" className="block text-xs font-medium text-slate-500">
               Bulan
@@ -503,12 +535,47 @@ export function Transaksi() {
         <p className="text-sm text-slate-500">Memuat...</p>
       ) : ditampilkan.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <p className="font-medium text-slate-700">Belum ada transaksi</p>
-          <p className="mt-1 text-sm text-slate-500">
-            {terfilter.length > 0
-              ? "Tidak ada transaksi yang cocok dengan filter."
-              : "Klik \"Tambah Transaksi\" untuk mencatat uang masuk atau keluar."}
-          </p>
+          {transactions.length === 0 ? (
+            <>
+              <p className="font-medium text-slate-700">Belum ada transaksi</p>
+              <p className="mt-1 text-sm text-slate-500">
+                {wallets.length === 0
+                  ? "Tambahkan dompet dulu untuk mulai mencatat."
+                  : "Klik \"Tambah Transaksi\" untuk mencatat uang masuk atau keluar."}
+              </p>
+              {wallets.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate("dompet")}
+                  className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Tambah Dompet
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="font-medium text-slate-700">Tidak ada transaksi</p>
+              <p className="mt-1 text-sm text-slate-500">
+                Tidak ada yang cocok dengan filter yang dipilih.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setFilter({
+                    bulan: "",
+                    tahun: String(new Date().getFullYear()),
+                    tipe: "",
+                    walletId: "",
+                    kategori: "",
+                  })
+                }
+                className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Reset Filter
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -531,7 +598,7 @@ export function Transaksi() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
                   <p
                     className={`font-bold ${
                       transaksi.type === "income" ? "text-emerald-600" : "text-slate-900"
@@ -542,20 +609,22 @@ export function Transaksi() {
                       { signed: true },
                     )}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => bukaEdit(transaksi)}
-                    className="rounded-lg px-2.5 py-1 text-sm font-medium text-slate-600 hover:bg-slate-100"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleHapus(transaksi)}
-                    className="rounded-lg px-2.5 py-1 text-sm font-medium text-red-600 hover:bg-red-50"
-                  >
-                    Hapus
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => bukaEdit(transaksi)}
+                      className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleHapus(transaksi)}
+                      className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Hapus
+                    </button>
+                  </div>
                 </div>
               </li>
             ))}
