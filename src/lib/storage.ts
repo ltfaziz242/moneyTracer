@@ -2,6 +2,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { Transaction, TransactionType, Wallet } from "../types";
 import { tanggalLokalHariIni, tanggalValid } from "./format";
+import { KATEGORI_PEMASUKAN, KATEGORI_PENGELUARAN } from "../types";
 
 const BATAS_HALAMAN = 1000;
 
@@ -209,4 +210,156 @@ export async function updateTransaction(id: string, input: InputTransaksi): Prom
 export async function deleteTransaction(id: string): Promise<void> {
   const { error } = await supabase.from("transactions").delete().eq("id", id);
   if (error) throw error;
+}
+
+export interface BackupData {
+  wallets: Wallet[];
+  transactions: Transaction[];
+}
+
+export function parseBackup(teks: string): BackupData {
+  let mentah: unknown;
+  try {
+    mentah = JSON.parse(teks);
+  } catch {
+    throw new Error("File bukan JSON yang valid.");
+  }
+
+  if (!mentah || typeof mentah !== "object") {
+    throw new Error("Format file backup tidak dikenali.");
+  }
+  const obj = mentah as Record<string, unknown>;
+  if (!Array.isArray(obj.wallets) || !Array.isArray(obj.transactions)) {
+    throw new Error("File backup harus berisi daftar wallets dan transactions.");
+  }
+
+  const idsDompet = new Set<string>();
+  const wallets: Wallet[] = obj.wallets.map((item, indeks) => {
+    if (!item || typeof item !== "object") {
+      throw new Error(`Data dompet ke-${indeks + 1} tidak valid.`);
+    }
+    const w = item as Record<string, unknown>;
+    if (
+      typeof w.id !== "string" ||
+      !w.id ||
+      typeof w.name !== "string" ||
+      !w.name.trim() ||
+      typeof w.initialBalance !== "number" ||
+      !Number.isInteger(w.initialBalance) ||
+      typeof w.createdAt !== "string"
+    ) {
+      throw new Error(`Data dompet ke-${indeks + 1} tidak lengkap atau tidak valid.`);
+    }
+    if (idsDompet.has(w.id)) throw new Error("Ada ID dompet yang duplikat.");
+    idsDompet.add(w.id);
+    return {
+      id: w.id,
+      name: w.name,
+      initialBalance: w.initialBalance,
+      createdAt: w.createdAt,
+    };
+  });
+
+  const idsTransaksi = new Set<string>();
+  const kategoriSah = new Set<string>([
+    ...KATEGORI_PENGELUARAN,
+    ...KATEGORI_PEMASUKAN,
+  ]);
+  const transactions: Transaction[] = obj.transactions.map((item, indeks) => {
+    if (!item || typeof item !== "object") {
+      throw new Error(`Data transaksi ke-${indeks + 1} tidak valid.`);
+    }
+    const t = item as Record<string, unknown>;
+    if (
+      typeof t.id !== "string" ||
+      !t.id ||
+      typeof t.walletId !== "string" ||
+      !idsDompet.has(t.walletId) ||
+      (t.type !== "income" && t.type !== "expense") ||
+      typeof t.amount !== "number" ||
+      !Number.isInteger(t.amount) ||
+      t.amount <= 0 ||
+      typeof t.category !== "string" ||
+      !kategoriSah.has(t.category) ||
+      typeof t.note !== "string" ||
+      t.note.length > 100 ||
+      typeof t.date !== "string" ||
+      !tanggalValid(t.date) ||
+      t.date > tanggalLokalHariIni() ||
+      typeof t.createdAt !== "string"
+    ) {
+      throw new Error(`Data transaksi ke-${indeks + 1} tidak lengkap atau tidak valid.`);
+    }
+    if (idsTransaksi.has(t.id)) throw new Error("Ada ID transaksi yang duplikat.");
+    idsTransaksi.add(t.id);
+    return {
+      id: t.id,
+      walletId: t.walletId,
+      type: t.type,
+      amount: t.amount,
+      category: t.category,
+      note: t.note,
+      date: t.date,
+      createdAt: t.createdAt,
+    };
+  });
+
+  return { wallets, transactions };
+}
+
+export async function exportData(): Promise<BackupData> {
+  const [wallets, transactions] = await Promise.all([getWallets(), getTransactions()]);
+  return { wallets, transactions };
+}
+
+export async function importData(data: BackupData): Promise<void> {
+  const user_id = await userIdSaatIni();
+  const UKURAN = 500;
+
+  // Validasi ulang sebelum menghapus data lama
+  parseBackup(JSON.stringify(data));
+
+  const { error: hapusTransaksiError } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("user_id", user_id);
+  if (hapusTransaksiError) throw hapusTransaksiError;
+
+  const { error: hapusDompetError } = await supabase
+    .from("wallets")
+    .delete()
+    .eq("user_id", user_id);
+  if (hapusDompetError) throw hapusDompetError;
+
+  const barisDompet: WalletRow[] = data.wallets.map((w) => ({
+    id: w.id,
+    user_id,
+    name: w.name,
+    initial_balance: w.initialBalance,
+    created_at: w.createdAt,
+  }));
+  for (let i = 0; i < barisDompet.length; i += UKURAN) {
+    const { error } = await supabase
+      .from("wallets")
+      .insert(barisDompet.slice(i, i + UKURAN));
+    if (error) throw error;
+  }
+
+  const barisTransaksi: TransactionRow[] = data.transactions.map((t) => ({
+    id: t.id,
+    user_id,
+    wallet_id: t.walletId,
+    type: t.type,
+    amount: t.amount,
+    category: t.category,
+    note: t.note,
+    date: t.date,
+    created_at: t.createdAt,
+  }));
+  for (let i = 0; i < barisTransaksi.length; i += UKURAN) {
+    const { error } = await supabase
+      .from("transactions")
+      .insert(barisTransaksi.slice(i, i + UKURAN));
+    if (error) throw error;
+  }
 }

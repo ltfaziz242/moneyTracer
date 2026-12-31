@@ -1,11 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { saldoDompet, totalSaldo } from "../lib/calc";
-import { formatRupiah } from "../lib/format";
+import { formatRupiah, tanggalLokalHariIni } from "../lib/format";
 import {
   createWallet,
   deleteWallet,
+  exportData,
   getTransactions,
   getWallets,
+  importData,
+  parseBackup,
   updateWallet,
 } from "../lib/storage";
 import type { Transaction, Wallet } from "../types";
@@ -28,9 +31,12 @@ export function Dompet() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [pesanSukses, setPesanSukses] = useState("");
   const [form, setForm] = useState<FormDompet | null>(null);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [sedangImport, setSedangImport] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   async function muatUlang() {
     const [daftarDompet, daftarTransaksi] = await Promise.all([
@@ -49,6 +55,7 @@ export function Dompet() {
 
   function bukaTambah() {
     setError("");
+    setPesanSukses("");
     setFormError("");
     setForm({ id: null, name: "", initialBalance: "0" });
   }
@@ -100,11 +107,59 @@ export function Dompet() {
   async function handleHapus(wallet: Wallet) {
     if (!window.confirm(`Hapus dompet "${wallet.name}"?`)) return;
     setError("");
+    setPesanSukses("");
     try {
       await deleteWallet(wallet.id);
       await muatUlang();
     } catch (err) {
       setError(pesanError(err));
+    }
+  }
+
+  async function handleExport() {
+    setError("");
+    setPesanSukses("");
+    try {
+      const data = await exportData();
+      const berkas = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(berkas);
+      const tautan = document.createElement("a");
+      tautan.href = url;
+      tautan.download = `moneytracer-backup-${tanggalLokalHariIni()}.json`;
+      document.body.appendChild(tautan);
+      tautan.click();
+      tautan.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setPesanSukses("Backup berhasil diunduh.");
+    } catch {
+      setError("Gagal membuat backup. Coba lagi.");
+    }
+  }
+
+  async function handleImport(event: ChangeEvent<HTMLInputElement>) {
+    const berkas = event.target.files?.[0];
+    event.target.value = "";
+    if (!berkas) return;
+
+    setError("");
+    setPesanSukses("");
+    try {
+      const data = parseBackup(await berkas.text());
+      const lanjut = window.confirm(
+        `Import ${data.wallets.length} dompet dan ${data.transactions.length} transaksi akan menimpa semua data saat ini. Lanjutkan?`,
+      );
+      if (!lanjut) return;
+
+      setSedangImport(true);
+      await importData(data);
+      await muatUlang();
+      setPesanSukses("Data berhasil dipulihkan.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengimpor backup.");
+    } finally {
+      setSedangImport(false);
     }
   }
 
@@ -135,6 +190,11 @@ export function Dompet() {
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
+        </p>
+      )}
+      {pesanSukses && (
+        <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {pesanSukses}
         </p>
       )}
 
@@ -261,6 +321,37 @@ export function Dompet() {
           })}
         </ul>
       )}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="text-base font-semibold">Backup Data</h3>
+        <p className="mt-1 text-sm text-slate-500">
+          Simpan atau pulihkan semua dompet dan transaksi dalam satu file JSON.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void handleExport()}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Export
+          </button>
+          <button
+            type="button"
+            disabled={sedangImport}
+            onClick={() => fileRef.current?.click()}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            {sedangImport ? "Memulihkan..." : "Import"}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void handleImport(e)}
+            className="hidden"
+          />
+        </div>
+      </div>
     </section>
   );
 }
