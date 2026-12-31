@@ -20,3 +20,9 @@ export function saldoDompet(wallet: Wallet, transactions: Transaction[]): number
 export function totalSaldo(wallets: Wallet[], transactions: Transaction[]): number {
   return wallets.reduce((total, wallet) => total + saldoDompet(wallet, transactions), 0);
 }
+
+export function urutTerbaru(transactions: Transaction[]): Transaction[] {
+  return [...transactions].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+  );
+}

@@ -1,6 +1,7 @@
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { Transaction, TransactionType, Wallet } from "../types";
+import { tanggalLokalHariIni, tanggalValid } from "./format";
 
 const BATAS_HALAMAN = 1000;
 
@@ -149,5 +150,63 @@ export async function deleteWallet(id: string): Promise<void> {
     throw new Error("Dompet tidak bisa dihapus karena masih punya transaksi.");
   }
   const { error } = await supabase.from("wallets").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export type InputTransaksi = Omit<Transaction, "id" | "createdAt">;
+
+function validasiTransaksi(input: InputTransaksi): void {
+  if (!Number.isInteger(input.amount) || input.amount <= 0) {
+    throw new Error("Nominal harus angka bulat lebih dari 0.");
+  }
+  if (!tanggalValid(input.date)) {
+    throw new Error("Tanggal tidak valid.");
+  }
+  if (input.date > tanggalLokalHariIni()) {
+    throw new Error("Transaksi bertanggal masa depan tidak diperbolehkan.");
+  }
+  if (input.note.length > 100) {
+    throw new Error("Catatan maksimal 100 karakter.");
+  }
+}
+
+export async function createTransaction(input: InputTransaksi): Promise<Transaction> {
+  validasiTransaksi(input);
+  const user_id = await userIdSaatIni();
+  const { data, error } = await supabase
+    .from("transactions")
+    .insert({
+      user_id,
+      wallet_id: input.walletId,
+      type: input.type,
+      amount: input.amount,
+      category: input.category,
+      note: input.note,
+      date: input.date,
+    })
+    .select("id, user_id, wallet_id, type, amount, category, note, date, created_at")
+    .single();
+  if (error) throw error;
+  return keTransaction(data as TransactionRow);
+}
+
+export async function updateTransaction(id: string, input: InputTransaksi): Promise<void> {
+  validasiTransaksi(input);
+  const { error } = await supabase
+    .from("transactions")
+    .update({
+      wallet_id: input.walletId,
+      type: input.type,
+      amount: input.amount,
+      category: input.category,
+      note: input.note,
+      date: input.date,
+    })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  const { error } = await supabase.from("transactions").delete().eq("id", id);
   if (error) throw error;
 }
