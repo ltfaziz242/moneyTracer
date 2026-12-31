@@ -40,7 +40,13 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-sm font-medium text-slate-500">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-600/30">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-6 w-6 animate-pulse">
+            <path d="M4 17.5 9 11l4 3.5L20 6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M15 6h5v5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
         Memuat...
       </div>
     );
