@@ -26,3 +26,28 @@ export function urutTerbaru(transactions: Transaction[]): Transaction[] {
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
   );
 }
+
+export interface TotalHarian {
+  masuk: number;
+  keluar: number;
+}
+
+export function totalHarian(transactions: Transaction[]): Map<string, TotalHarian> {
+  const hasil = new Map<string, TotalHarian>();
+  for (const t of transactions) {
+    const acc = hasil.get(t.date) ?? { masuk: 0, keluar: 0 };
+    if (t.type === "income") acc.masuk += t.amount;
+    else acc.keluar += t.amount;
+    hasil.set(t.date, acc);
+  }
+  return hasil;
+}
+
+export function transaksiBulan(
+  transactions: Transaction[],
+  tahun: number,
+  bulan: number,
+): Transaction[] {
+  const awal = `${tahun}-${String(bulan).padStart(2, "0")}`;
+  return transactions.filter((t) => t.date.startsWith(awal));
+}

@@ -34,3 +34,17 @@ export function formatTanggal(date: string): string {
     year: "numeric",
   }).format(new Date(tahun, bulan - 1, hari));
 }
+
+const formatterRingkas = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 1,
+});
+
+export function formatRingkas(amount: number): string {
+  const nilai = Math.round(amount);
+  if (nilai === 0) return "0";
+  const tanda = nilai < 0 ? "-" : "+";
+  const abs = Math.abs(nilai);
+  if (abs >= 1_000_000) return `${tanda}${formatterRingkas.format(abs / 1_000_000)} jt`;
+  if (abs >= 1000) return `${tanda}${formatterRingkas.format(abs / 1000)} rb`;
+  return `${tanda}${formatterRingkas.format(abs)}`;
+}
