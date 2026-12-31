@@ -1,5 +1,74 @@
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import type { Transaction, TransactionType, Wallet } from "../types";
+
+const BATAS_HALAMAN = 1000;
+
+interface WalletRow {
+  id: string;
+  user_id: string;
+  name: string;
+  initial_balance: number;
+  created_at: string;
+}
+
+interface TransactionRow {
+  id: string;
+  user_id: string;
+  wallet_id: string;
+  type: TransactionType;
+  amount: number;
+  category: string;
+  note: string;
+  date: string;
+  created_at: string;
+}
+
+function keWallet(row: WalletRow): Wallet {
+  return {
+    id: row.id,
+    name: row.name,
+    initialBalance: row.initial_balance,
+    createdAt: row.created_at,
+  };
+}
+
+function keTransaction(row: TransactionRow): Transaction {
+  return {
+    id: row.id,
+    walletId: row.wallet_id,
+    type: row.type,
+    amount: row.amount,
+    category: row.category,
+    note: row.note,
+    date: row.date,
+    createdAt: row.created_at,
+  };
+}
+
+async function ambilSemua<T>(
+  tabel: "wallets" | "transactions",
+  kolom: string,
+): Promise<T[]> {
+  const hasil: T[] = [];
+  let mulai = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from(tabel)
+      .select(kolom)
+      .order("created_at", { ascending: false })
+      .range(mulai, mulai + BATAS_HALAMAN - 1);
+    if (error) throw error;
+
+    const baris = (data ?? []) as T[];
+    hasil.push(...baris);
+    if (baris.length < BATAS_HALAMAN) break;
+    mulai += BATAS_HALAMAN;
+  }
+
+  return hasil;
+}
 
 export async function getSession(): Promise<Session | null> {
   const { data, error } = await supabase.auth.getSession();
@@ -22,5 +91,63 @@ export async function signIn(email: string, password: string): Promise<User> {
 
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+export async function getWallets(): Promise<Wallet[]> {
+  const rows = await ambilSemua<WalletRow>(
+    "wallets",
+    "id, user_id, name, initial_balance, created_at",
+  );
+  return rows.map(keWallet);
+}
+
+export async function getTransactions(): Promise<Transaction[]> {
+  const rows = await ambilSemua<TransactionRow>(
+    "transactions",
+    "id, user_id, wallet_id, type, amount, category, note, date, created_at",
+  );
+  return rows.map(keTransaction);
+}
+
+async function userIdSaatIni(): Promise<string> {
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!user) throw new Error("Sesi berakhir. Silakan masuk lagi.");
+  return user.id;
+}
+
+export async function createWallet(name: string, initialBalance: number): Promise<Wallet> {
+  const user_id = await userIdSaatIni();
+  const { data, error } = await supabase
+    .from("wallets")
+    .insert({ user_id, name, initial_balance: initialBalance })
+    .select("id, user_id, name, initial_balance, created_at")
+    .single();
+  if (error) throw error;
+  return keWallet(data as WalletRow);
+}
+
+export async function updateWallet(
+  id: string,
+  name: string,
+  initialBalance: number,
+): Promise<void> {
+  const { error } = await supabase
+    .from("wallets")
+    .update({ name, initial_balance: initialBalance })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteWallet(id: string): Promise<void> {
+  const transaksi = await getTransactions();
+  if (transaksi.some((t) => t.walletId === id)) {
+    throw new Error("Dompet tidak bisa dihapus karena masih punya transaksi.");
+  }
+  const { error } = await supabase.from("wallets").delete().eq("id", id);
   if (error) throw error;
 }
