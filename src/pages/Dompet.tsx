@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { SARAN_DOMPET, WalletIcon } from "../components/WalletIcon";
 import { saldoDompet, totalSaldo } from "../lib/calc";
 import { formatRupiah, tanggalLokalHariIni } from "../lib/format";
 import {
@@ -12,14 +13,6 @@ import {
   updateWallet,
 } from "../lib/storage";
 import type { Transaction, Wallet } from "../types";
-
-const WARNA_DOMPET = [
-  "bg-emerald-50 text-emerald-600 ring-emerald-100",
-  "bg-sky-50 text-sky-600 ring-sky-100",
-  "bg-violet-50 text-violet-600 ring-violet-100",
-  "bg-amber-50 text-amber-600 ring-amber-100",
-  "bg-rose-50 text-rose-600 ring-rose-100",
-];
 
 const KELAS_INPUT =
   "mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100";
@@ -299,6 +292,28 @@ export function Dompet() {
             </div>
           </div>
 
+          <div>
+            <p className="text-xs font-semibold text-slate-500">
+              Atau pilih cepat (ikon menyesuaikan nama)
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {SARAN_DOMPET.map((saran) => (
+                <button
+                  key={saran}
+                  type="button"
+                  onClick={() => setForm({ ...form, name: saran })}
+                  className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                    form.name.trim().toLowerCase() === saran.toLowerCase()
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:bg-white hover:text-slate-700"
+                  }`}
+                >
+                  {saran}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {formError && (
             <p
               role="alert"
@@ -361,7 +376,6 @@ export function Dompet() {
           {wallets.map((wallet, indeks) => {
             const saldo = saldoDompet(wallet, transactions);
             const dipakai = transactions.some((t) => t.walletId === wallet.id);
-            const warna = WARNA_DOMPET[indeks % WARNA_DOMPET.length];
 
             return (
               <li
@@ -369,15 +383,7 @@ export function Dompet() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-slate-300"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ${warna}`}
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
-                      <rect x="3" y="6" width="18" height="14" rx="2" />
-                      <path d="M3 9h18M16 14h2" strokeLinecap="round" />
-                    </svg>
-                  </span>
+                  <WalletIcon name={wallet.name} index={indeks} />
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-900">{wallet.name}</p>
                     <p className="mt-0.5 text-xs text-slate-500">
